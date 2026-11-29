@@ -57,37 +57,3 @@ District names must match #1's spelling exactly.
 
 **#4 → `app.py`** imports #2's functions and loads #3's pickle with `joblib.load`.
 
-## Known AI mistakes (fix these in your file)
-
-The starter code came from an AI chat. We checked it and found these problems. Fixing them is part of the "how we reviewed AI code" slide.
-
-**#1 clean_airbnb.py**
-- Inside Airbnb shows prices with a `$` sign, but Barcelona values are in **euros**. Strip the symbol, keep the number.
-- `bathrooms` is sometimes empty in newer files; there is also `bathrooms_text` (e.g. "1.5 baths"). Fill from it if you can, median otherwise.
-- Keep the `id` and `snapshot` columns (#3 needs them).
-
-**#2 market_benchmarks.py / data**
-- ✅ **Fixed (PR #1).** The AI's data was a mix of real and wrong. We checked each column against the source:
-  - **Rent €/m² per district: real.** Matches the Idealista October 2026 report exactly (screenshot: `docs/idealista_oct2026_source.png`).
-  - **YoY rent change: wrong.** The AI had +5–9% everywhere; Idealista shows −3.0% to +7.2% (e.g. Ciutat Vella −2.2%, Eixample +0.5%). Replaced with Idealista's annual variation.
-  - **Sale €/m²: wrong.** Replaced with Idealista's October 2026 sale report.
-  - **2021–2026 rent history: invented.** Replaced with Barcelona Dades (Ajuntament), average monthly rent in € per district (INCASOL deposits). Note: units are €/month, not €/m².
-- The chat claimed Eixample yields "~4.7% long-term vs ~6.2% short-term". With the real data the code gives **3.83% vs 6.80%** for 75 m² at €135/night and 70% occupancy. Always quote what the code prints.
-
-**#3 train_model.py**
-- **Data leakage:** the clean file has several snapshots, so the same flat appears in train and test, which inflates R². Train/test only on the **latest snapshot**:
-  ```python
-  latest = sorted(df["snapshot"].unique())[-1]
-  df = df[df["snapshot"] == latest]
-  ```
-  (Older snapshots are for the trend chart only.)
-- **File size:** a 150-tree, depth-16 forest can be too big for GitHub. Save with compression and check the size:
-  ```python
-  joblib.dump(rf_pipeline, MODEL_OUTPUT_PATH, compress=3)
-  ```
-  If still over ~50 MB, use `n_estimators=100, max_depth=12`.
-- Write the MAE / RMSE / R² you get into the README table.
-
-**#4 app.py**
-- The m² slider doesn't change the predicted Airbnb price (no m² in Airbnb data). Add a small caption saying it only affects the Idealista comparison.
-- The fallback estimator is only for testing the UI. Make sure the demo runs with the real `price_model.pkl`.
