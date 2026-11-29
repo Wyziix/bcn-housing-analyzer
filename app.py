@@ -235,7 +235,9 @@ with tab_single:
 
     with left_col:
         st.subheader(f"Multi-Year Rent Evolution (€/month): {district} vs. Barcelona city")  # FIX 3
-        history_df = get_district_history(district).set_index("year")
+        history_df = get_district_history(district)
+        history_df["year"] = history_df["year"].astype(str)  # text, so the axis shows 2021, not 2,021
+        history_df = history_df.set_index("year")
         st.line_chart(history_df)
 
 
