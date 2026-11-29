@@ -56,4 +56,3 @@ District names must match #1's spelling exactly.
 **#3 → `models/price_model.pkl`** = a scikit-learn `Pipeline` that takes a DataFrame with the 12 feature columns above (no `price`) and returns €/night.
 
 **#4 → `app.py`** imports #2's functions and loads #3's pickle with `joblib.load`.
-
