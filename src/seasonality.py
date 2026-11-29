@@ -13,6 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 LISTINGS_PATH = Path(__file__).resolve().parents[1] / "data" / "airbnb_clean.csv"
+CALENDAR_PATH = Path(__file__).resolve().parents[1] / "data" / "calendar_availability.csv"
 
 
 def snapshot_label(snapshot: str) -> str:
@@ -85,6 +86,27 @@ def same_listing_change(df: pd.DataFrame) -> dict:
         "median_change_pct": float(change.median()),
         "share_raised_pct": float((both["price_new"] > both["price_old"]).mean() * 100),
     }
+
+
+def load_calendar(path=CALENDAR_PATH) -> pd.DataFrame:
+    """Monthly calendar stats built by src/calendar_stats.py (empty if the file is missing)."""
+    if not Path(path).exists():
+        return pd.DataFrame()
+    return pd.read_csv(path, parse_dates=["month"])
+
+
+def monthly_unavailable(cal: pd.DataFrame, by_district: bool = False) -> pd.DataFrame:
+    """Share of nights already booked or blocked, per month (optionally per district)."""
+    keys = ["month", "district"] if by_district else ["month"]
+    out = cal.groupby(keys, as_index=False)[["unavailable_nights", "nights"]].sum()
+    out["unavailable_pct"] = out["unavailable_nights"] / out["nights"] * 100
+    out["month_label"] = out["month"].dt.strftime("%b %Y")
+    return out
+
+
+def next_30_days_unavailable(cal: pd.DataFrame) -> float:
+    """% of nights in the 30 days after the scrape that were booked or blocked."""
+    return float(cal["next_30_unavailable"].sum() / cal["next_30_nights"].sum() * 100)
 
 
 if __name__ == "__main__":
