@@ -118,7 +118,7 @@ Test set: 20% of the September 2026 listings (2,393 listings the models never sa
 
 ## How we used AI and GitHub
 
-**AI tools:** Gleb — Gemini (planning) and Claude (repo setup, code review, data checks, seasonality page) · Igor — [TOOL] and Codex · Linus — Claude · Krzysztof — [TOOL] · David — [TOOL]
+**AI tools:** the team used Claude, Codex and Gemini. Gleb used Gemini for planning and Claude for repo setup, code review and data checks; Igor's district map was built with Codex and Linus's batch check with Claude (both credited as co-authors in the commits).
 
 **GitHub workflow:** one owner per file; rules, deadlines and a data contract (exact column and function names) in [CONTRIBUTING.md](CONTRIBUTING.md), so code written by five people with different AI tools fits together; feature branches and pull requests reviewed and tested by the repo lead before merging. More than 35 commits from all 5 members and 8 merged pull requests.
 
