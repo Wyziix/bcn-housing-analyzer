@@ -25,7 +25,7 @@ Barcelona rents keep rising (the city's average rent went from about €919/mont
 | **Airbnb vs long-term** (main page, tab 1) | Compares the estimated Airbnb monthly income (adjustable occupancy) with Idealista long-term rent for the same m², shows the gross annual yield of each and the district's rent history since 2021. |
 | **CSV batch check** (main page, tab 2) | Upload a CSV of many listings and get a predicted price and verdict for each, with a results download. Try it with [data/sample_listings.csv](data/sample_listings.csv). |
 | **District Map** (sidebar) | Map of all listings coloured by price, with district, type and price filters, median price per district, a comparison with Idealista rent and a neighbourhood breakdown. |
-| **Seasonality** (sidebar) | Median price per snapshot for the city and per district, the change between the oldest and newest snapshot, and the change for the same listings over time. Needs more than one Inside Airbnb snapshot in the data. |
+| **Seasonality** (sidebar) | Demand through the year from Inside Airbnb's calendar: the share of nights already booked or blocked for each month up to September 2027, per district, and the next 30 days compared with the app's 70% occupancy assumption. Below it, a price comparison across snapshots (city, districts, same listings), which activates when older snapshots are added. |
 
 ## How to run
 
@@ -47,10 +47,11 @@ The app opens in your browser at http://localhost:8501. The District Map and Sea
 **Optional — rebuild everything from the raw data:**
 
 ```bash
-# 1. Download Barcelona listings.csv.gz from http://insideairbnb.com/get-the-data
-#    and save it as data/raw/listings_YYYY_MM.csv.gz (the snapshot date)
+# 1. Download Barcelona listings.csv.gz (and calendar.csv.gz) from http://insideairbnb.com/get-the-data
+#    and save them as data/raw/listings_YYYY_MM.csv.gz and data/raw/calendar_2026_09.csv.gz
 python src/clean_airbnb.py      # -> data/airbnb_clean.csv
 python src/train_model.py       # -> models/price_model.pkl, metrics.csv, feature_importance.csv
+python src/calendar_stats.py    # -> data/calendar_availability.csv
 ```
 
 Always run commands from the repo root.
@@ -58,11 +59,11 @@ Always run commands from the repo root.
 ## How it works
 
 ```
-Inside Airbnb CSV ──► clean_airbnb.py ──► airbnb_clean.csv ──► train_model.py ──► price_model.pkl ──┐
-                                                  │                                                  │
-                                                  ├──► district_stats.py ──► District Map page       ├──► app.py
-                                                  └──► seasonality.py ─────► Seasonality page        │
-Idealista + Ajuntament data ──► market_benchmarks.py ────────────────────────────────────────────────┘
+Inside Airbnb listings ──► clean_airbnb.py ──► airbnb_clean.csv ──┬──► train_model.py ──► price_model.pkl ──► app.py
+                                                                    ├──► district_stats.py ──► District Map page
+                                                                    └──► seasonality.py ──┐
+Inside Airbnb calendar ──► calendar_stats.py ──► calendar_availability.csv ───────────────┴──► Seasonality page
+Idealista + Ajuntament data ──► market_benchmarks.py ──────────────────────────────────────────► app.py
 ```
 
 1. **Data cleaning** (`src/clean_airbnb.py`): converts prices from text to numbers, keeps listings between €20 and €600/night, groups 73 neighbourhoods into Barcelona's 10 official districts (the same districts Idealista uses), turns amenities into yes/no columns (AC, wifi, elevator, kitchen), reads bathrooms from text when the number is missing, and fills remaining gaps with the median.
@@ -76,6 +77,7 @@ Idealista + Ajuntament data ──► market_benchmarks.py ───────
 |---|---|---|
 | Airbnb listings | [Inside Airbnb](http://insideairbnb.com/get-the-data), Barcelona (CC BY 4.0) | September 2026 snapshot: 11,965 listings after cleaning, median €184/night |
 | Long-term rent and sale prices | Idealista price reports by district, October 2026 (links in `src/market_benchmarks.py`, screenshot of the rent table in [docs/idealista_oct2026_source.png](docs/idealista_oct2026_source.png)) | 10 districts |
+| Airbnb availability calendar | [Inside Airbnb](http://insideairbnb.com/get-the-data), Barcelona, scraped 17–18 Sept 2026 | 5.5 million listing-nights, Sept 2026–Sept 2027, summarised per month in `data/calendar_availability.csv` |
 | Rent history | [Barcelona Dades, Ajuntament de Barcelona](https://portaldades.ajuntament.barcelona.cat/ca/estadistiques/b37xv8wcjh) (INCASOL rental deposits, CC BY 4.0) | 2021–2026, €/month per district |
 
 ## Model results
@@ -96,8 +98,9 @@ Test set: 20% of the September 2026 listings (2,393 listings the models never sa
 
 - **No m² in Airbnb data:** the price model uses guests, bedrooms and bathrooms instead. The m² input only affects the Idealista comparison.
 - **Accuracy:** with an average error of about €56/night, the verdict is a guide, not an exact valuation.
-- **One snapshot:** the model and the Seasonality page currently use the September 2026 snapshot only. Seasonality comparisons appear once older snapshots are added to `data/raw/` and `src/clean_airbnb.py` is rerun.
-- **Occupancy (default 70%) is an assumption**, adjustable in the app, not measured data.
+- **One price snapshot:** the model and the price comparison use the September 2026 snapshot only. The price-across-snapshots section activates once older snapshots are added to `data/raw/` and `src/clean_airbnb.py` is rerun.
+- **Calendar lead-time effect:** months close to the scrape date always look fuller, because bookings arrive over time. Compare months at a similar distance (e.g. summer vs spring 2027, where summer is higher).
+- **Occupancy (default 70%) is an assumption**, adjustable in the app. The calendar supports it: about 72% of nights in the 30 days after the scrape were booked or blocked (74% for entire homes). But "blocked" includes nights the host closed, so this is an upper bound on real bookings.
 - **Airbnb income is gross:** no platform fees, cleaning, taxes or empty weeks.
 - **Regulation:** Barcelona will not renew its ~10,000 tourist-flat licences when they expire in November 2028, so the Airbnb vs long-term comparison describes today's market, not a long-term investment.
 - **Rent cap:** Barcelona is a regulated rental zone, so Idealista asking rents may differ from what new contracts can legally charge.
@@ -111,13 +114,13 @@ Test set: 20% of the September 2026 listings (2,393 listings the models never sa
 | Igor Stachowiak | Market benchmarks, district map | `src/market_benchmarks.py`, `src/district_stats.py`, `pages/1_District_Map.py`, `data/idealista_oct2026.csv`, `data/bcn_rent_history.csv` |
 | Krzysztof Korolec | Machine learning | `src/train_model.py`, `models/` |
 | Linus Dauder Orteu | Streamlit app, batch check | `app.py`, `data/sample_listings.csv` |
-| Gleb Kopenkin | Repo lead, code review, QA, seasonality, presentation | repo setup, `src/seasonality.py`, `pages/2_Seasonality.py`, `README.md`, `CONTRIBUTING.md`, `requirements.txt`, `docs/` |
+| Gleb Kopenkin | Repo lead, code review, QA, seasonality, presentation | repo setup, `src/seasonality.py`, `src/calendar_stats.py`, `pages/2_Seasonality.py`, `README.md`, `CONTRIBUTING.md`, `requirements.txt`, `docs/` |
 
 ## How we used AI and GitHub
 
 **AI tools:** Gleb — Gemini (planning) and Claude (repo setup, code review, data checks, seasonality page) · Igor — [TOOL] and Codex · Linus — Claude · Krzysztof — [TOOL] · David — [TOOL]
 
-**GitHub workflow:** one owner per file; rules, deadlines and a data contract (exact column and function names) in [CONTRIBUTING.md](CONTRIBUTING.md), so code written by five people with different AI tools fits together; feature branches and pull requests reviewed and tested by the repo lead before merging. 37 commits from all 5 members and 6 merged pull requests.
+**GitHub workflow:** one owner per file; rules, deadlines and a data contract (exact column and function names) in [CONTRIBUTING.md](CONTRIBUTING.md), so code written by five people with different AI tools fits together; feature branches and pull requests reviewed and tested by the repo lead before merging. More than 35 commits from all 5 members and 8 merged pull requests.
 
 **What the AI got wrong, and how we caught it:**
 
@@ -146,12 +149,14 @@ bcn-housing-analyzer/
 │   ├── train_model.py
 │   ├── market_benchmarks.py
 │   ├── district_stats.py
-│   └── seasonality.py
+│   ├── seasonality.py
+│   └── calendar_stats.py
 ├── data/
 │   ├── raw/                    # raw Inside Airbnb downloads (gitignored)
 │   ├── airbnb_clean.csv
 │   ├── idealista_oct2026.csv
 │   ├── bcn_rent_history.csv
+│   ├── calendar_availability.csv
 │   └── sample_listings.csv
 ├── models/
 │   ├── price_model.pkl
